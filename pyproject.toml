@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "A portable client for AitherSprite-shaped companion services — status, talk, teach, and watch what it becomes."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "LicenseRef-MITNC-1.0" }
 # Stdlib-only by design (aw-family client rule): the one network call is
 # urllib. No requests, no pydantic, no httpx — a stranger's machine must
 # be able to install this with nothing else present.
