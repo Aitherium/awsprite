@@ -142,6 +142,32 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_knowledge(args: argparse.Namespace) -> int:
+    client = _client_from_args(args)
+    try:
+        entries, count = client.knowledge(limit=args.limit, offset=args.offset)
+    except SpriteError as exc:
+        print(f"awsprite: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"count": count, "entries": entries}, indent=2))
+        return 0
+    if not entries:
+        print("(no taught entries)")
+        return 0
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        kind = e.get("kind", "fact")
+        title = e.get("title", "untitled")
+        eid = e.get("id", "")
+        prefix = f"[{kind}] " if kind else ""
+        suffix = f" ({eid})" if eid else ""
+        print(f"{prefix}{title}{suffix}")
+    print(f"showing {len(entries)} of {count} entries")
+    return 0
+
+
 def _cmd_export(args: argparse.Namespace) -> int:
     from datetime import datetime, timezone
     from pathlib import Path
@@ -150,7 +176,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
     client = _client_from_args(args)
     try:
-        state = client._request("GET", client.base_url + "/api/v1/aither-sprite/me")
+        state = client.me()
         entries = fetch_all_knowledge(client.knowledge)
         files = build_pack(
             state, entries, name=args.name,
@@ -263,6 +289,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", help="list known companions on the service")
     p_list.set_defaults(func=_cmd_list)
+
+    p_know = sub.add_parser("knowledge", help="list what the companion has been taught")
+    p_know.add_argument("--limit", type=int, default=100, help="entries per page (1-200)")
+    p_know.add_argument("--offset", type=int, default=0, help="pagination offset")
+    p_know.set_defaults(func=_cmd_knowledge)
 
     p_export = sub.add_parser(
         "export", help="graduate the companion into an adk agent pack (state + knowledge)"

@@ -93,7 +93,10 @@ def build_url(base_url: str, path: str) -> str:
     trailing slash is tolerated. If ``base_url`` already ends in the
     prefix, it is NOT re-appended — pass the origin, not a route.
     """
-    return base_url.rstrip("/") + API_PREFIX + path
+    base = base_url.rstrip("/")
+    if base.endswith(API_PREFIX):
+        return base + path
+    return base + API_PREFIX + path
 
 
 def build_status_request(base_url: str) -> Tuple[str, str, Optional[dict]]:
@@ -366,17 +369,35 @@ class SpriteClient:
         url, method, _body = build_challenge_request(self.base_url)
         return self._request(method, url)
 
+    def me(self) -> Dict[str, Any]:
+        """The companion's full public state (``GET /me``), normalized."""
+        url, method, _body = build_me_request(self.base_url)
+        return parse_state(self._request(method, url))
+
     def whisper(self) -> Tuple[Optional[str], Dict[str, Any]]:
         """(line, state) — the companion's proactive line, or None when it
         is dormant, on cooldown, or silent. None is a valid answer here
         (the service says so), unlike a talk reply."""
         url, method, _body = build_whisper_request(self.base_url)
         data = self._request(method, url)
+        if not isinstance(data, dict):
+            raise SpriteError(f"whisper response was not an object: {data!r}")
         return data.get("whisper"), parse_state(data.get("sprite") or {})
 
     def knowledge(self, limit: int = 100, offset: int = 0) -> Tuple[List[Any], int]:
         """(entries, count) — the knowledge base, wiki-style, newest first."""
         url, method, _body = build_knowledge_request(self.base_url, limit, offset)
         data = self._request(method, url)
-        entries = data.get("entries", [])
-        return entries, int(data.get("count", len(entries)) or len(entries))
+        if not isinstance(data, dict):
+            raise SpriteError(f"knowledge response was not an object: {data!r}")
+        entries = data.get("entries")
+        if entries is None:
+            entries = []
+        if not isinstance(entries, list):
+            raise SpriteError(f"knowledge 'entries' was not a list: {entries!r}")
+        raw_count = data.get("count", len(entries))
+        try:
+            count = int(raw_count) if raw_count is not None else len(entries)
+        except (TypeError, ValueError) as exc:
+            raise SpriteError(f"knowledge 'count' was not an integer: {raw_count!r}") from exc
+        return entries, count

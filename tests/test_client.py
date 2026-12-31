@@ -255,3 +255,25 @@ def test_hatch_care_and_whisper_hit_their_routes():
     assert seen[1][0] == "POST" and seen[1][1].endswith("/me/care")
     assert seen[1][2] == {"action": "play"}
     assert seen[2][0] == "GET" and seen[2][1].endswith("/me/whisper")
+
+
+def test_build_url_does_not_duplicate_existing_api_prefix():
+    assert build_url("https://sprite.example/api/v1/aither-sprite", "/me/status") == (
+        "https://sprite.example/api/v1/aither-sprite/me/status"
+    )
+    assert build_url("https://sprite.example/api/v1/aither-sprite/", "/me") == (
+        "https://sprite.example/api/v1/aither-sprite/me"
+    )
+
+
+def test_me_and_knowledge_validation():
+    def transport(method, url, body, headers, timeout):
+        if url.endswith("/me"):
+            return 200, json.dumps({"name": "Pip", "stage": "adult"}).encode()
+        return 200, b'"not-an-object"'
+
+    client = SpriteClient("https://sprite.example", transport=transport)
+    assert client.me()["name"] == "Pip"
+    with pytest.raises(SpriteError, match="not an object"):
+        client.knowledge()
+

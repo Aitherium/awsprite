@@ -57,6 +57,7 @@ def fetch_all_knowledge(
     Stops on a short page OR when ``count`` entries have been seen, whichever
     comes first -- a server that reports a stale count cannot make this loop
     forever, and one that under-reports cannot make it drop pages."""
+    page = max(1, min(int(page), PAGE))
     out: List[Dict[str, Any]] = []
     offset = 0
     while True:
@@ -106,14 +107,16 @@ def build_pack(
            f"{stage} stage, {form} form.")
 
     files: Dict[str, str] = {}
-    seen: Dict[str, int] = {}
     by_kind: Dict[str, List[Tuple[str, str]]] = {k: [] for k in KNOWLEDGE_KINDS}
     for e in entries:
         base = slugify(e["title"])
-        n = seen.get(base, 0)
-        seen[base] = n + 1
-        page_slug = base if n == 0 else f"{base}-{n + 1}"
-        rel = f"knowledge/{e['kind']}/{page_slug}.md"
+        n = 0
+        while True:
+            page_slug = base if n == 0 else f"{base}-{n + 1}"
+            rel = f"knowledge/{e['kind']}/{page_slug}.md"
+            if rel not in files:
+                break
+            n += 1
         files[rel] = _front_matter(
             {"title": e["title"], "kind": e["kind"], "sprite_entry_id": e["id"],
              "taught_at": e["taught_at"]}

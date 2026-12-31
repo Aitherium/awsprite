@@ -74,3 +74,21 @@ def test_default_kind_applies_to_every_entry():
 def test_unknown_kind_raises():
     with pytest.raises(SpriteError, match="kind"):
         parse_teach_entries("# Title\n", default_kind="recipe")
+
+
+def test_indented_headings_strip_hashes_and_fenced_code_comments_stay_in_body():
+    text = (
+        "  ## Indented Title\n\n"
+        "Example code:\n"
+        "```python\n"
+        "# not a heading\n"
+        "x = 1\n"
+        "```\n"
+        "After fence.\n"
+    )
+    entries = parse_teach_entries(text)
+    assert len(entries) == 1
+    assert entries[0]["title"] == "Indented Title"
+    assert "# not a heading" in entries[0]["content"]
+    assert "After fence." in entries[0]["content"]
+
