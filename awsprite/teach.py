@@ -59,14 +59,26 @@ def _sections(text: str) -> List[Tuple[Optional[str], List[str]]]:
     Content before the first heading forms a chunk with title None — the
     notes layout. A heading line with no text (``#`` alone) yields a
     heading with title None, which also falls back to the notes layout.
+    ``#`` lines inside fenced code blocks stay part of the body.
     """
     chunks: List[Tuple[Optional[str], List[str]]] = []
     title: Optional[str] = None
     body: List[str] = []
+    fence: Optional[str] = None
     for line in text.split("\n"):
-        if line.lstrip().startswith("#"):
+        stripped = line.lstrip()
+        if fence is not None:
+            body.append(line)
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if stripped.startswith(("```", "~~~")):
+            fence = stripped[:3]
+            body.append(line)
+            continue
+        if stripped.startswith("#"):
             chunks.append((title, body))
-            title = line.lstrip("#").strip() or None
+            title = stripped.lstrip("#").strip() or None
             body = []
         else:
             body.append(line)
